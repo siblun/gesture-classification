@@ -1,0 +1,72 @@
+import json
+from collections import defaultdict
+from pathlib import Path
+
+
+ANNOTATIONS_DIR = Path("data/raw/annotations")
+SPLITS = ("train", "val", "test")
+
+
+def load_annotation_file(path: Path) -> dict:
+    with path.open("r", encoding="utf-8") as file:
+        return json.load(file)
+
+
+def analyze_dataset() -> None:
+    statistics = defaultdict(
+        lambda: {
+            "train": 0,
+            "val": 0,
+            "test": 0,
+            "users": set(),
+        }
+    )
+
+    for split in SPLITS:
+        split_dir = ANNOTATIONS_DIR / split
+
+        for annotation_file in sorted(split_dir.glob("*.json")):
+            annotations = load_annotation_file(annotation_file)
+
+            for annotation in annotations.values():
+                labels = annotation["labels"]
+                user_id = annotation["user_id"]
+
+                for label in labels:
+                    statistics[label][split] += 1
+                    statistics[label]["users"].add(user_id)
+
+    print(
+        f"{'Class':<20}"
+        f"{'Train':>10}"
+        f"{'Val':>10}"
+        f"{'Test':>10}"
+        f"{'Total':>10}"
+        f"{'Users':>10}"
+    )
+
+    print("-" * 70)
+
+    for label in sorted(statistics):
+        train = statistics[label]["train"]
+        val = statistics[label]["val"]
+        test = statistics[label]["test"]
+        total = train + val + test
+        users = len(statistics[label]["users"])
+
+        print(
+            f"{label:<20}"
+            f"{train:>10}"
+            f"{val:>10}"
+            f"{test:>10}"
+            f"{total:>10}"
+            f"{users:>10}"
+        )
+
+
+def main() -> None:
+    analyze_dataset()
+
+
+if __name__ == "__main__":
+    main()
