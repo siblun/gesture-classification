@@ -38,7 +38,7 @@ class RemoteHagridArchive:
             headers={"Range": f"bytes={start}-{end}"},
         )
 
-        with urllib.request.urlopen(request) as response:
+        with urllib.request.urlopen(request, timeout=30) as response:
             return response.read()
 
     def _get_archive_size(self) -> int:
