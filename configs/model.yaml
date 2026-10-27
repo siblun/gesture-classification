@@ -1,0 +1,18 @@
+model:
+  name: efficientnet_b0
+  pretrained: true
+  num_classes: 10
+  input_size: 224
+
+dataset:
+  classes:
+    - call
+    - dislike
+    - fist
+    - four
+    - like
+    - ok
+    - one
+    - palm
+    - peace
+    - stop
