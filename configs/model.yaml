@@ -1,8 +1,19 @@
+
 model:
   name: efficientnet_b0
   pretrained: true
   num_classes: 10
   input_size: 224
+  freeze_backbone: true
+
+training:
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  optimizer: adam
+  loss: cross_entropy
+
+checkpoint:
+  path: results/efficientnet_b0.pth
 
 dataset:
   classes:
