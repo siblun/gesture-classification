@@ -16,6 +16,9 @@ from sklearn.metrics import accuracy_score, f1_score
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 
+import time
+from datetime import datetime, timezone
+
 from src.model import (
     build_loss,
     build_model,
@@ -218,6 +221,9 @@ def save_history(history: list[dict[str, float]], path: str | Path) -> None:
 
 def train(config: dict[str, Any]) -> list[dict[str, float]]:
     """Train the model and save the best validation checkpoint."""
+    start_time = time.perf_counter()
+    experiment_started_at = datetime.now(timezone.utc).isoformat()
+
     seed = config["training"]["seed"]
     set_seed(seed)
 
@@ -269,7 +275,31 @@ def train(config: dict[str, Any]) -> list[dict[str, float]]:
 
         save_history(history, config["history"]["path"])
 
+    elapsed_seconds = time.perf_counter() - start_time
+    experiment_finished_at = datetime.now(timezone.utc).isoformat()
+
+    metadata = {
+        "started_at": experiment_started_at,
+        "finished_at": experiment_finished_at,
+        "duration_seconds": round(elapsed_seconds, 2),
+        "duration_minutes": round(elapsed_seconds / 60, 2),
+        "device": str(device),
+        "seed": seed,
+        "epochs": epochs,
+        "checkpoint": config["checkpoint"]["path"],
+        "history": config["history"]["path"],
+    }
+
+    metadata_path = Path("results/baseline_metadata.yaml")
+    metadata_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with metadata_path.open("w", encoding="utf-8") as file:
+        yaml.safe_dump(metadata, file, sort_keys=False)
+
     print(f"Training history saved: {config['history']['path']}")
+    print(f"Training duration: {elapsed_seconds / 60:.2f} minutes")
+    print(f"Experiment metadata saved: {metadata_path}")
+
     return history
 
 
