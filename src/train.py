@@ -36,6 +36,7 @@ class GestureDataset(Dataset):
         images_dir: str | Path,
         classes: list[str],
         input_size: int,
+        augment: bool = False,
     ) -> None:
         self.images_dir = Path(images_dir)
         self.classes = classes
@@ -47,14 +48,34 @@ class GestureDataset(Dataset):
         with Path(csv_path).open("r", encoding="utf-8", newline="") as file:
             self.samples = list(csv.DictReader(file))
 
-        self.transform = transforms.Compose([
+        transform_list = [
             transforms.Resize((input_size, input_size)),
+        ]
+
+        if augment:
+            transform_list.extend([
+                transforms.RandomRotation(degrees=15),
+                transforms.ColorJitter(
+                    brightness=0.2,
+                    contrast=0.2,
+                    saturation=0.2,
+                ),
+                transforms.RandomAffine(
+                    degrees=0,
+                    translate=(0.1, 0.1),
+                    scale=(0.9, 1.1),
+                ),
+            ])
+
+        transform_list.extend([
             transforms.ToTensor(),
             transforms.Normalize(
                 mean=[0.485, 0.456, 0.406],
                 std=[0.229, 0.224, 0.225],
             ),
         ])
+
+        self.transform = transforms.Compose(transform_list)
 
         if not self.samples:
             raise ValueError(f"No samples found in {csv_path}")
@@ -129,6 +150,7 @@ def create_dataloaders(
         images_dir,
         classes,
         input_size,
+        augment=training_config.get("augment", False),
     )
     validation_dataset = GestureDataset(
         manifest_dir / dataset_config["validation_file"],
@@ -178,14 +200,14 @@ def run_epoch(
         images = images.to(device)
         labels = labels.to(device)
 
-        if training:
+        if optimizer is not None:
             optimizer.zero_grad(set_to_none=True)
 
         with torch.set_grad_enabled(training):
             logits = model(images)
             loss = criterion(logits, labels)
 
-            if training:
+            if optimizer is not None:
                 loss.backward()
                 optimizer.step()
 
@@ -228,7 +250,7 @@ def train(config: dict[str, Any]) -> list[dict[str, float]]:
     set_seed(seed)
 
     device = select_device()
-    print(f"Device: {device}")
+    print(f"Device: {device.type}")
     print(f"Seed: {seed}")
 
     train_loader, validation_loader = create_dataloaders(config)
@@ -283,14 +305,16 @@ def train(config: dict[str, Any]) -> list[dict[str, float]]:
         "finished_at": experiment_finished_at,
         "duration_seconds": round(elapsed_seconds, 2),
         "duration_minutes": round(elapsed_seconds / 60, 2),
-        "device": str(device),
+        "device": device.type,
         "seed": seed,
         "epochs": epochs,
         "checkpoint": config["checkpoint"]["path"],
         "history": config["history"]["path"],
     }
 
-    metadata_path = Path("results/baseline_metadata.yaml")
+    metadata_path = Path(config["checkpoint"]["path"]).with_name(
+        Path(config["checkpoint"]["path"]).stem + "_metadata.yaml"
+    )
     metadata_path.parent.mkdir(parents=True, exist_ok=True)
 
     with metadata_path.open("w", encoding="utf-8") as file:

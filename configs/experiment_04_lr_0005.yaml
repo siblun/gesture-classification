@@ -1,0 +1,40 @@
+model:
+  name: efficientnet_b0
+  pretrained: true
+  num_classes: 10
+  input_size: 224
+  freeze_backbone: false
+
+training:
+  learning_rate: 0.0005
+  weight_decay: 0.0001
+  optimizer: adam
+  loss: cross_entropy
+  batch_size: 32
+  epochs: 10
+  seed: 42
+  num_workers: 0
+  augment: true
+
+checkpoint:
+  path: results/experiment_04_lr_0005.pth
+
+history:
+  path: results/experiment_04_lr_0005.csv
+
+dataset:
+  manifest_dir: data/processed/splits
+  images_dir: data/processed/images
+  train_file: train.csv
+  validation_file: validation.csv
+  classes:
+    - call
+    - dislike
+    - fist
+    - four
+    - like
+    - ok
+    - one
+    - palm
+    - peace
+    - stop
