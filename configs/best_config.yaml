@@ -17,7 +17,7 @@ training:
   augment: true
 
 checkpoint:
-  path: results/best_efficientnet_b0.pth
+  path: results/experiment_05_batch_16.pth
 
 history:
   path: results/best_efficientnet_b0.csv
