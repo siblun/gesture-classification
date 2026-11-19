@@ -6,11 +6,10 @@ from pathlib import Path
 from typing import Any
 
 import torch
-import yaml
 from PIL import Image
 from torchvision import transforms
 
-from src.model import build_model, load_checkpoint
+from src.model import load_config, load_trained_model
 from src.train import select_device
 
 
@@ -40,13 +39,7 @@ def predict(
 
     device = select_device()
 
-    model = build_model(config).to(device)
-    model = load_checkpoint(
-        model,
-        config["checkpoint"]["path"],
-        device=device,
-    )
-    model.eval()
+    model = load_trained_model(config, device)
 
     image_tensor = load_image(
         image_path,
@@ -86,8 +79,7 @@ def main() -> None:
     if not config_path.is_file():
         raise FileNotFoundError(f"Config not found: {config_path}")
 
-    with config_path.open("r", encoding="utf-8") as file:
-        config = yaml.safe_load(file)
+    config = load_config(config_path)
 
     predicted_class, confidence = predict(image_path, config)
 

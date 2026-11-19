@@ -8,12 +8,12 @@ from typing import Any
 
 import matplotlib.pyplot as plt
 import torch
-import yaml
 from PIL import Image, ImageDraw
 from torch.utils.data import DataLoader
 
-from src.model import build_model, load_checkpoint
-from src.train import GestureDataset, select_device
+from src.dataset import GestureDataset
+from src.model import load_config, load_trained_model
+from src.train import select_device
 
 
 def analyze_errors(config: dict[str, Any]) -> None:
@@ -45,13 +45,7 @@ def analyze_errors(config: dict[str, Any]) -> None:
     device = select_device()
     print(f"Device: {device.type}")
 
-    model = build_model(config).to(device)
-    model = load_checkpoint(
-        model,
-        config["checkpoint"]["path"],
-        device=device,
-    )
-    model.eval()
+    model = load_trained_model(config, device)
 
     errors = []
     pair_counts = Counter()
@@ -191,8 +185,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    with Path(args.config).open("r", encoding="utf-8") as file:
-        config = yaml.safe_load(file)
+    config = load_config(Path(args.config))
 
     analyze_errors(config)
 

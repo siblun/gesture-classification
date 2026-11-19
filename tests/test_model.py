@@ -1,15 +1,18 @@
 
 """Tests for the gesture classification model."""
 
+import pytest
 import torch
 import torch.nn as nn
 
+from src import model as model_module
 from src.model import (
     build_loss,
     build_model,
     build_optimizer,
     load_checkpoint,
     load_config,
+    load_trained_model,
     save_checkpoint,
 )
 
@@ -90,3 +93,40 @@ def test_checkpoint_save_and_load(tmp_path):
         restored_output = restored_model(sample)
 
     assert torch.allclose(original_output, restored_output)
+
+
+def test_load_trained_model_uses_no_imagenet_weights_and_eval_mode(
+    tmp_path, monkeypatch
+):
+    config = load_config()
+    checkpoint_path = tmp_path / "model.pth"
+    source_model = build_model(config, pretrained=False)
+    save_checkpoint(source_model, checkpoint_path)
+    config["checkpoint"]["path"] = str(checkpoint_path)
+
+    original_factory = model_module.models.efficientnet_b0
+    received_weights = []
+
+    def efficientnet_factory(*, weights):
+        received_weights.append(weights)
+        return original_factory(weights=None)
+
+    monkeypatch.setattr(
+        model_module.models,
+        "efficientnet_b0",
+        efficientnet_factory,
+    )
+    model = load_trained_model(config, "cpu")
+
+    assert received_weights == [None]
+    assert not model.training
+
+
+def test_load_checkpoint_rejects_incompatible_state_dict(tmp_path):
+    config = load_config()
+    model = build_model(config, pretrained=False)
+    checkpoint_path = tmp_path / "incompatible.pth"
+    torch.save({"unexpected": torch.tensor(1)}, checkpoint_path)
+
+    with pytest.raises(RuntimeError):
+        load_checkpoint(model, checkpoint_path)
