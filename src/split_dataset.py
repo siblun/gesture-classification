@@ -6,6 +6,11 @@ import random
 from collections import Counter
 from pathlib import Path
 
+if __package__:
+    from src.manifest import load_manifest
+else:  # Support direct execution with python src/split_dataset.py.
+    from manifest import load_manifest
+
 
 MANIFEST_PATH = Path("data/processed/manifest.csv")
 OUTPUT_DIR = Path("data/processed/splits")
@@ -16,11 +21,6 @@ VAL_RATIO = 0.15
 TEST_RATIO = 0.15
 
 SPLIT_NAMES = ("train", "validation", "test")
-
-
-def load_manifest(path: Path) -> list[dict[str, str]]:
-    with path.open("r", encoding="utf-8", newline="") as file:
-        return list(csv.DictReader(file))
 
 
 def split_class_samples(
