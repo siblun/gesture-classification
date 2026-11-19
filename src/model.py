@@ -20,7 +20,10 @@ def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
         return yaml.safe_load(file)
 
 
-def build_model(config: dict[str, Any]) -> nn.Module:
+def build_model(
+    config: dict[str, Any],
+    pretrained: bool | None = None,
+) -> nn.Module:
     """Build a configured EfficientNet model using transfer learning."""
     model_config = config["model"]
     model_name = model_config["name"]
@@ -28,11 +31,10 @@ def build_model(config: dict[str, Any]) -> nn.Module:
     if model_name != "efficientnet_b0":
         raise ValueError(f"Unsupported model architecture: {model_name}")
 
-    weights = (
-        models.EfficientNet_B0_Weights.DEFAULT
-        if model_config["pretrained"]
-        else None
+    use_pretrained = (
+        model_config["pretrained"] if pretrained is None else pretrained
     )
+    weights = models.EfficientNet_B0_Weights.DEFAULT if use_pretrained else None
     model = models.efficientnet_b0(weights=weights)
 
     if model_config["freeze_backbone"]:
@@ -105,6 +107,21 @@ def load_checkpoint(
         map_location=device,
         weights_only=True,
     )
-    model.load_state_dict(state_dict)
+    model.load_state_dict(state_dict, strict=True)
 
+    return model
+
+
+def load_trained_model(
+    config: dict[str, Any],
+    device: torch.device | str,
+) -> nn.Module:
+    """Build a model and restore its trained weights for inference."""
+    model = build_model(config, pretrained=False).to(device)
+    model = load_checkpoint(
+        model,
+        config["checkpoint"]["path"],
+        device=device,
+    )
+    model.eval()
     return model

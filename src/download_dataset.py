@@ -2,20 +2,15 @@
 
 from __future__ import annotations
 
-import csv
 from pathlib import Path
 
 from src.hagrid_config import ARCHIVE_URLS
 from src.hagrid_remote import RemoteHagridArchive
+from src.manifest import load_manifest
 
 
 MANIFEST_PATH = Path("data/processed/manifest.csv")
 OUTPUT_DIR = Path("data/processed/images")
-
-
-def load_manifest(path: Path) -> list[dict[str, str]]:
-    with path.open("r", encoding="utf-8", newline="") as file:
-        return list(csv.DictReader(file))
 
 
 def download_image(
