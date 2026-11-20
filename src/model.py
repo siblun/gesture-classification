@@ -1,5 +1,5 @@
 
-"""EfficientNet-B0 model utilities for gesture classification."""
+"""Загрузка конфигурации, EfficientNet-B0 и checkpoint модели."""
 
 from pathlib import Path
 from typing import Any
@@ -15,7 +15,7 @@ CONFIG_PATH = Path("configs/model.yaml")
 
 
 def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
-    """Load model configuration from a YAML file."""
+    """Прочитать YAML-конфигурацию из `path` и вернуть словарь параметров."""
     with path.open("r", encoding="utf-8") as file:
         return yaml.safe_load(file)
 
@@ -24,7 +24,12 @@ def build_model(
     config: dict[str, Any],
     pretrained: bool | None = None,
 ) -> nn.Module:
-    """Build a configured EfficientNet model using transfer learning."""
+    """Создать EfficientNet-B0 с классификатором заданного размера.
+
+    `config` задаёт архитектуру, число классов и заморозку backbone.
+    `pretrained=None` использует значение `model.pretrained`; явное значение
+    переопределяет его. При `True` torchvision может загрузить ImageNet-веса.
+    """
     model_config = config["model"]
     model_name = model_config["name"]
 
@@ -51,7 +56,7 @@ def build_model(
 
 
 def build_loss(config: dict[str, Any]) -> nn.Module:
-    """Create the configured loss function."""
+    """Создать loss из `training.loss`; сейчас поддерживается cross entropy."""
     loss_name = config["training"]["loss"]
 
     if loss_name == "cross_entropy":
@@ -64,7 +69,10 @@ def build_optimizer(
     model: nn.Module,
     config: dict[str, Any],
 ) -> optim.Optimizer:
-    """Create an optimizer for trainable model parameters."""
+    """Создать optimizer для обучаемых параметров модели.
+
+    Использует имя, learning rate и weight decay из секции `training`.
+    """
     training_config = config["training"]
     optimizer_name = training_config["optimizer"].lower()
 
@@ -88,7 +96,11 @@ def save_checkpoint(
     model: nn.Module,
     path: str | Path,
 ) -> None:
-    """Save model weights to a checkpoint file."""
+    """Сохранить `state_dict` модели в checkpoint `path`.
+
+    Создаёт родительские каталоги при необходимости; формат файла — обычный
+    state dict PyTorch.
+    """
     checkpoint_path = Path(path)
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -100,7 +112,11 @@ def load_checkpoint(
     path: str | Path,
     device: torch.device | str = "cpu",
 ) -> nn.Module:
-    """Load model weights from a checkpoint file."""
+    """Безопасно загрузить state dict в существующую модель.
+
+    Загружает файл с `weights_only=True` и строго проверяет совпадение ключей
+    и форм тензоров. Возвращает переданную модель с восстановленными весами.
+    """
     checkpoint_path = Path(path)
     state_dict = torch.load(
         checkpoint_path,
@@ -116,7 +132,11 @@ def load_trained_model(
     config: dict[str, Any],
     device: torch.device | str,
 ) -> nn.Module:
-    """Build a model and restore its trained weights for inference."""
+    """Создать модель без ImageNet-весов и восстановить checkpoint.
+
+    Берёт путь из `config["checkpoint"]["path"]`, переносит модель на `device`
+    и возвращает её в режиме eval.
+    """
     model = build_model(config, pretrained=False).to(device)
     model = load_checkpoint(
         model,

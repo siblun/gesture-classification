@@ -1,3 +1,5 @@
+"""Отбор сбалансированного manifest из аннотаций HaGRID train."""
+
 import csv
 import json
 import random
@@ -25,6 +27,11 @@ SEED = 42
 
 
 def load_annotations():
+    """Загрузить аннотации выбранных классов из JSON-каталога.
+
+    Читает `ANNOTATIONS_DIR/<class>.json`; для отбора оставляет image ID,
+    класс и user ID.
+    """
     data = {}
 
     for class_name in CLASSES:
@@ -46,6 +53,14 @@ def load_annotations():
 
 
 def select_samples(data):
+    """Воспроизводимо выбрать заданное число изображений каждого класса.
+
+    Seed фиксирован константой `SEED`; `user_id` исключается глобально для
+    всех классов, поэтому в результате каждый пользователь встречается один раз.
+    Raises:
+        RuntimeError: если для какого-либо класса недостаточно уникальных
+            пользователей, чтобы набрать требуемое число изображений.
+    """
     random.seed(SEED)
 
     selected = []
@@ -80,6 +95,7 @@ def select_samples(data):
 
 
 def save_manifest(samples):
+    """Записать выбранные строки в `OUTPUT_PATH` с CSV-заголовком."""
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     with OUTPUT_PATH.open("w", encoding="utf-8", newline="") as file:
@@ -93,6 +109,7 @@ def save_manifest(samples):
 
 
 def main():
+    """Загрузить аннотации, отобрать записи и сохранить manifest."""
     data = load_annotations()
     samples = select_samples(data)
     save_manifest(samples)

@@ -1,5 +1,5 @@
 
-"""Split the selected HaGRID dataset into train, validation, and test sets."""
+"""Разбиение manifest HaGRID на train, validation и test."""
 
 import csv
 import random
@@ -27,6 +27,7 @@ def split_class_samples(
     samples: list[dict[str, str]],
     rng: random.Random,
 ) -> dict[str, list[dict[str, str]]]:
+    """Перемешать записи одного класса и разделить по заданным долям."""
     shuffled = samples.copy()
     rng.shuffle(shuffled)
 
@@ -44,6 +45,11 @@ def split_class_samples(
 def split_dataset(
     samples: list[dict[str, str]],
 ) -> dict[str, list[dict[str, str]]]:
+    """Разделить записи по классам с фиксированным seed.
+
+    Перемешиваются изображения отдельно внутри класса, а не группы
+    пользователей. Возвращает словарь с ключами train/validation/test.
+    """
     rng = random.Random(SEED)
     samples_by_class: dict[str, list[dict[str, str]]] = {}
 
@@ -64,6 +70,12 @@ def split_dataset(
 def validate_splits(
     splits: dict[str, list[dict[str, str]]],
 ) -> None:
+    """Проверить уникальность image ID и отсутствие утечки user ID.
+
+    Raises:
+        ValueError: если пользователь или изображение встречается более чем
+            в одной выборке.
+    """
     user_sets = {
         name: {sample["user_id"] for sample in samples}
         for name, samples in splits.items()
@@ -91,6 +103,7 @@ def validate_splits(
 def save_splits(
     splits: dict[str, list[dict[str, str]]],
 ) -> None:
+    """Записать CSV-файлы split в `OUTPUT_DIR`."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     fieldnames = ["image_id", "class", "user_id"]
 
@@ -108,6 +121,7 @@ def save_splits(
 def print_statistics(
     splits: dict[str, list[dict[str, str]]],
 ) -> None:
+    """Напечатать размеры выборок и распределения классов."""
     print(f"Random seed: {SEED}")
     print(f"Total samples: {sum(map(len, splits.values()))}")
     print()
@@ -122,6 +136,7 @@ def print_statistics(
 
 
 def main() -> None:
+    """Прочитать manifest, разделить, проверить и сохранить CSV выборок."""
     samples = load_manifest(MANIFEST_PATH)
     splits = split_dataset(samples)
 

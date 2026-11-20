@@ -1,4 +1,4 @@
-"""Analyze classification errors and export visual examples."""
+"""Анализ ошибок модели на test и экспорт визуальных примеров."""
 
 import argparse
 import csv
@@ -17,7 +17,12 @@ from src.train import select_device
 
 
 def analyze_errors(config: dict[str, Any]) -> None:
-    """Run inference on the test set and export misclassified examples."""
+    """Найти ошибки модели и сохранить сводки и контактные листы.
+
+    `config` должен содержать секции dataset, model, training и checkpoint.
+    Читает `test.csv` и изображения из конфигурации; создаёт CSV, PNG и JPEG
+    в `results/error_analysis/`. Функция ничего не возвращает.
+    """
     dataset_config = config["dataset"]
     training_config = config["training"]
     classes = dataset_config["classes"]
@@ -176,6 +181,7 @@ def analyze_errors(config: dict[str, Any]) -> None:
 
 
 def main() -> None:
+    """Разобрать `--config` и запустить анализ ошибок."""
     parser = argparse.ArgumentParser(
         description="Analyze model errors on the test dataset."
     )

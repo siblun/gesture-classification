@@ -1,3 +1,5 @@
+"""Смоделировать разделение исходных пользователей HaGRID по группам."""
+
 import json
 import random
 from collections import defaultdict
@@ -23,6 +25,7 @@ SEED = 42
 
 
 def load_annotations():
+    """Прочитать image ID и user ID выбранных классов из train-аннотаций."""
     data = defaultdict(list)
 
     for class_name in CLASSES:
@@ -39,6 +42,11 @@ def load_annotations():
 
 
 def main():
+    """Посчитать доступные изображения при условном split пользователей.
+
+    Использует seed 42 и доли 70/15/15; печатает статистику, но не создаёт
+    split CSV и не меняет файлы проекта.
+    """
     random.seed(SEED)
 
     data = load_annotations()

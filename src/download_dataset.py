@@ -1,4 +1,4 @@
-"""Download selected HaGRID images from remote ZIP archives."""
+"""Загрузка выбранных изображений HaGRID из удалённых ZIP-архивов."""
 
 from __future__ import annotations
 
@@ -18,6 +18,11 @@ def download_image(
     image_id: str,
     class_name: str,
 ) -> Path:
+    """Скачать одно изображение, если локального файла ещё нет.
+
+    Возвращает путь `<OUTPUT_DIR>/<class_name>/<image_id>.jpg`. Для класса
+    `one` имя внутри удалённого архива отличается от остальных классов.
+    """
     output_dir = OUTPUT_DIR / class_name
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -39,6 +44,11 @@ def download_image(
 
 
 def main() -> None:
+    """Прочитать manifest и скачать отсутствующие изображения.
+
+    Читает `data/processed/manifest.csv`, пишет JPEG в
+    `data/processed/images/`; существующие файлы пропускает.
+    """
     samples = load_manifest(MANIFEST_PATH)
 
     archives: dict[str, RemoteHagridArchive] = {}

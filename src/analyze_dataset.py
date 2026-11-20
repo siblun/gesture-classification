@@ -1,3 +1,5 @@
+"""Сводная статистика исходных JSON-аннотаций HaGRID по классам."""
+
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -8,11 +10,17 @@ SPLITS = ("train", "val", "test")
 
 
 def load_annotation_file(path: Path) -> dict:
+    """Загрузить JSON-аннотацию из `path` и вернуть её содержимое."""
     with path.open("r", encoding="utf-8") as file:
         return json.load(file)
 
 
 def analyze_dataset() -> None:
+    """Подсчитать изображения и уникальных пользователей по split и классу.
+
+    Читает JSON-файлы из `data/raw/annotations/{train,val,test}` и печатает
+    таблицу в stdout; файлы проекта не создаёт.
+    """
     statistics = defaultdict(
         lambda: {
             "train": 0,
@@ -65,6 +73,7 @@ def analyze_dataset() -> None:
 
 
 def main() -> None:
+    """Запустить анализ исходных аннотаций."""
     analyze_dataset()
 
 

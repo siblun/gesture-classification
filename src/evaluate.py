@@ -1,4 +1,4 @@
-"""Evaluate the trained gesture classification model on the test dataset."""
+"""Расчёт метрик модели на test и экспорт результатов оценки."""
 
 import argparse
 import csv
@@ -27,7 +27,12 @@ def calculate_metrics(
     checkpoint: str,
     test_samples: int,
 ) -> tuple[dict[str, Any], Any]:
-    """Calculate evaluation metrics and confusion matrix."""
+    """Рассчитать accuracy, per-class/average метрики и confusion matrix.
+
+    Классы и соответствующие индексы задаются порядком `classes`.
+    Возвращает словарь метрик прежней JSON-структуры и матрицу ошибок.
+    Функция не читает и не записывает файлы.
+    """
     labels = list(range(len(classes)))
     accuracy = accuracy_score(all_labels, all_predictions)
 
@@ -85,7 +90,11 @@ def export_results(
     classes: list[str],
     results_dir: str | Path = "results",
 ) -> None:
-    """Write evaluation metrics and confusion matrix to JSON and CSV."""
+    """Сохранить метрики и confusion matrix в JSON и CSV.
+
+    Создаёт каталог `results_dir` и файлы `test_metrics.json`,
+    `test_classification_report.csv`, `test_confusion_matrix.csv`.
+    """
     results_path = Path(results_dir)
     results_path.mkdir(parents=True, exist_ok=True)
 
@@ -137,7 +146,11 @@ def export_results(
 
 
 def evaluate(config: dict[str, Any]) -> dict[str, Any]:
-    """Evaluate a saved model and export test metrics."""
+    """Оценить checkpoint на test, экспортировать и вернуть метрики.
+
+    Читает `test.csv` и изображения из секции dataset, загружает checkpoint
+    из конфигурации. Создаёт три файла результатов в `results/`.
+    """
     dataset_config = config["dataset"]
     training_config = config["training"]
     classes = dataset_config["classes"]
@@ -219,6 +232,7 @@ def evaluate(config: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    """Разобрать `--config` и запустить оценку модели."""
     parser = argparse.ArgumentParser(
         description="Evaluate the gesture classification model."
     )

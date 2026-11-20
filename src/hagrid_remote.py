@@ -1,4 +1,4 @@
-"""Utilities for reading images from remote HaGRID ZIP archives."""
+"""Чтение отдельных записей из удалённых ZIP-архивов HaGRID по HTTP Range."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 @dataclass
 class ZipEntry:
-    """Information about a file stored in a ZIP archive."""
+    """Метаданные записи ZIP, необходимые для чтения её сжатых байтов."""
 
     filename: str
     compression: int
@@ -19,19 +19,24 @@ class ZipEntry:
 
 
 class RemoteHagridArchive:
-    """Read selected files from a remote HaGRID ZIP archive."""
+    """Получать отдельные файлы удалённого ZIP без скачивания всего архива.
+
+    Архив должен поддерживать HTTP-запросы с Range. Поддерживаются методы
+    хранения без сжатия и DEFLATE; прочие методы вызывают исключение.
+    """
 
     ZIP64_EOCD_SIGNATURE = b"PK\x06\x06"
     ZIP64_LOCATOR_SIGNATURE = b"PK\x06\x07"
     CENTRAL_DIRECTORY_SIGNATURE = b"PK\x01\x02"
 
     def __init__(self, url: str) -> None:
+        """Инициализировать клиент для архива по URL."""
         self.url = url
         self._central_directory: bytes | None = None
         self._archive_size: int | None = None
 
     def _request_range(self, start: int, end: int) -> bytes:
-        """Download an inclusive byte range from the remote archive."""
+        """Запросить включительный диапазон байтов удалённого ресурса."""
 
         request = urllib.request.Request(
             self.url,
@@ -42,7 +47,7 @@ class RemoteHagridArchive:
             return response.read()
 
     def _get_archive_size(self) -> int:
-        """Get the remote ZIP archive size using HTTP HEAD."""
+        """Определить размер архива через HTTP-заголовки Range."""
 
         if self._archive_size is not None:
             return self._archive_size
@@ -60,7 +65,7 @@ class RemoteHagridArchive:
         return self._archive_size
 
     def _read_central_directory(self) -> bytes:
-        """Download and return the ZIP central directory."""
+        """Прочитать центральный каталог ZIP из конца удалённого архива."""
 
         if self._central_directory is not None:
             return self._central_directory
@@ -128,7 +133,7 @@ class RemoteHagridArchive:
         return self._central_directory
 
     def _find_entry(self, filename: str) -> ZipEntry:
-        """Find a file in the ZIP central directory."""
+        """Найти запись по имени; при отсутствии выбросить исключение."""
 
         data = self._read_central_directory()
 
@@ -192,7 +197,7 @@ class RemoteHagridArchive:
         raise FileNotFoundError(filename)
 
     def get_file(self, filename: str) -> bytes:
-        """Download and extract one file from the remote ZIP archive."""
+        """Загрузить и распаковать содержимое записи `filename` в память."""
 
         entry = self._find_entry(filename)
 
@@ -258,7 +263,7 @@ class RemoteHagridArchive:
     
     @staticmethod
     def _parse_zip64_offset(extra: bytes) -> int:
-        """Extract the local header offset from ZIP64 extra fields."""
+        """Извлечь смещение локального заголовка из ZIP64 extra-поля."""
 
         position = 0
 

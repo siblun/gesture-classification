@@ -1,5 +1,5 @@
 
-"""Reproducible training pipeline for gesture classification."""
+"""Обучение EfficientNet-B0 и сохранение лучших весов по validation loss."""
 
 import argparse
 import csv
@@ -28,7 +28,7 @@ from src.dataset import GestureDataset, create_dataloaders
 
 
 def set_seed(seed: int) -> None:
-    """Set random seeds for repeatable training."""
+    """Зафиксировать seed Python, NumPy и PyTorch для воспроизводимости."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -42,7 +42,7 @@ def set_seed(seed: int) -> None:
 
 
 def select_device() -> torch.device:
-    """Select the best available supported device."""
+    """Выбрать CUDA, MPS или CPU в порядке предпочтения."""
     if torch.cuda.is_available():
         return torch.device("cuda")
     if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
@@ -57,7 +57,11 @@ def run_epoch(
     device: torch.device,
     optimizer: torch.optim.Optimizer | None = None,
 ) -> dict[str, float]:
-    """Run one training or evaluation epoch."""
+    """Выполнить эпоху и вернуть loss, accuracy и macro-F1.
+
+    Если передан `optimizer`, выполняется обучение; иначе — оценка без
+    обновления весов. `loader` должен возвращать пары изображений и меток.
+    """
     training = optimizer is not None
     model.train(training)
 
@@ -99,7 +103,7 @@ def run_epoch(
 
 
 def save_history(history: list[dict[str, float]], path: str | Path) -> None:
-    """Write epoch metrics to a CSV file."""
+    """Записать накопленные метрики эпох в CSV по `path`."""
     history_path = Path(path)
     history_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -111,7 +115,12 @@ def save_history(history: list[dict[str, float]], path: str | Path) -> None:
 
 
 def train(config: dict[str, Any]) -> list[dict[str, float]]:
-    """Train the model and save the best validation checkpoint."""
+    """Обучить модель и сохранить checkpoint с минимальным val loss.
+
+    Читает train/validation CSV и изображения по конфигурации. Создаёт
+    checkpoint, CSV истории обучения и YAML metadata рядом с checkpoint;
+    возвращает список метрик по эпохам.
+    """
     start_time = time.perf_counter()
     experiment_started_at = datetime.now(timezone.utc).isoformat()
 
@@ -197,6 +206,7 @@ def train(config: dict[str, Any]) -> list[dict[str, float]]:
 
 
 def main() -> None:
+    """Разобрать CLI `--config` и запустить обучение."""
     parser = argparse.ArgumentParser(
         description="Train the gesture classification model."
     )

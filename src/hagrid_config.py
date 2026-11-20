@@ -1,4 +1,4 @@
-"""HaGRID remote archive configuration."""
+"""Базовые URL и соответствие классов удалённым архивам HaGRID."""
 
 V2_URL = (
     "https://rndml-team-cv.obs.ru-moscow-1.hc.sbercloud.ru/"

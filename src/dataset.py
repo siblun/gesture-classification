@@ -1,4 +1,4 @@
-"""Dataset and data loader utilities for gesture classification."""
+"""Датасет изображений жестов и фабрика train/validation DataLoader."""
 
 import csv
 from pathlib import Path
@@ -11,7 +11,12 @@ from torchvision import transforms
 
 
 class GestureDataset(Dataset):
-    """Load gesture images from a split CSV manifest."""
+    """Загружать изображения по CSV-манифесту и кодировать классы индексами.
+
+    CSV должен содержать `image_id` и `class`; изображения ищутся как
+    `<images_dir>/<class>/<image_id>.jpg`. Конструктор проверяет манифест,
+    классы и наличие файлов. `augment=True` включает случайные преобразования.
+    """
 
     def __init__(
         self,
@@ -21,6 +26,15 @@ class GestureDataset(Dataset):
         input_size: int,
         augment: bool = False,
     ) -> None:
+        """Инициализировать датасет из CSV и каталога изображений.
+
+        Args:
+            csv_path: путь к split-манифесту.
+            images_dir: корневой каталог изображений, сгруппированных по классам.
+            classes: упорядоченный список классов и соответствующих индексов.
+            input_size: сторона квадратного входного изображения в пикселях.
+            augment: применять ли обучающие аугментации.
+        """
         self.images_dir = Path(images_dir)
         self.classes = classes
         self.class_to_index = {
@@ -76,9 +90,11 @@ class GestureDataset(Dataset):
                 raise FileNotFoundError(image_path)
 
     def __len__(self) -> int:
+        """Вернуть количество строк манифеста."""
         return len(self.samples)
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, int]:
+        """Вернуть нормализованный тензор RGB-изображения и индекс класса."""
         sample = self.samples[index]
         image_path = (
             self.images_dir
@@ -97,7 +113,12 @@ class GestureDataset(Dataset):
 def create_dataloaders(
     config: dict[str, Any],
 ) -> tuple[DataLoader, DataLoader]:
-    """Create train and validation data loaders."""
+    """Создать DataLoader для train и validation из словаря конфигурации.
+
+    Читает CSV, пути и параметры из секций `dataset`, `model`, `training`.
+    Аугментация применяется только к train; seed используется генератором
+    перемешивания train DataLoader. Возвращает пару загрузчиков.
+    """
     dataset_config = config["dataset"]
     training_config = config["training"]
     manifest_dir = Path(dataset_config["manifest_dir"])

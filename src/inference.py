@@ -1,5 +1,5 @@
 
-"""Run gesture classification on a single image."""
+"""Предобработка одного изображения и inference обученной модели."""
 
 import argparse
 from pathlib import Path
@@ -14,7 +14,10 @@ from src.train import select_device
 
 
 def load_image(image_path: Path, input_size: int) -> torch.Tensor:
-    """Load and preprocess an image using the training transformations."""
+    """Загрузить RGB-изображение, нормализовать и добавить batch-ось.
+
+    Читает `image_path`; возвращает тензор формы (1, 3, input_size, input_size).
+    """
     transform = transforms.Compose([
         transforms.Resize((input_size, input_size)),
         transforms.ToTensor(),
@@ -33,7 +36,11 @@ def predict(
     image_path: Path,
     config: dict[str, Any],
 ) -> tuple[str, float]:
-    """Predict the gesture class and confidence for one image."""
+    """Предсказать класс и confidence для изображения.
+
+    `config` задаёт checkpoint, размер входа и порядок классов. Возвращает
+    имя класса и максимальную softmax-вероятность.
+    """
     if not image_path.is_file():
         raise FileNotFoundError(f"Image not found: {image_path}")
 
@@ -58,6 +65,7 @@ def predict(
 
 
 def main() -> None:
+    """Обработать CLI `--image` и `--config`, вывести предсказание."""
     parser = argparse.ArgumentParser(
         description="Classify a hand gesture in an image.",
     )
