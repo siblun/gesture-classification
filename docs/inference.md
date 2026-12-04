@@ -6,7 +6,7 @@
 - Изображение в формате, который поддерживает Pillow, например JPG или PNG.
 - Checkpoint по пути из выбранной конфигурации. `configs/best_config.yaml` ожидает `results/experiment_05_batch_16.pth`; этот файл не включён в репозиторий.
 
-Модель — EfficientNet-B0 с десятью выходными классами: `call`, `dislike`, `fist`, `four`, `like`, `ok`, `one`, `palm`, `peace`, `stop`.
+Модель – EfficientNet-B0 с десятью выходными классами: `call`, `dislike`, `fist`, `four`, `like`, `ok`, `one`, `palm`, `peace`, `stop`.
 
 ## Запуск
 
@@ -26,7 +26,7 @@ python -m src.inference --image "example.jpg" --config "configs/best_config.yaml
 
 ## Результат
 
-Скрипт выводит предсказанный класс и confidence — максимальную вероятность после Softmax. Пример формата вывода:
+Скрипт выводит предсказанный класс и confidence – максимальную вероятность после Softmax. Пример формата вывода:
 
 ```text
 Predicted class: dislike
