@@ -51,11 +51,13 @@ Baseline и лучшая конфигурация сравниваются по 
 - `data/` — локальные исходные и подготовленные данные.
 - `results/` — контрольные точки модели и результаты запусков.
 
+В `pyproject.toml` задана настройка pytest `pythonpath = ["."]`, которая добавляет корень репозитория в путь поиска модулей при запуске тестов.
+
 Каталоги `data/` и `results/`, а также файлы весов модели не входят в Git-репозиторий.
 
 ## Установка
 
-Для работы с проектом требуется Python 3.10 или новее.
+Для работы с проектом требуется Python 3.12.
 
 Склонируйте репозиторий и перейдите в его корневую директорию:
 
@@ -64,10 +66,26 @@ git clone https://github.com/siblun/gesture-classification.git
 cd gesture-classification
 ```
 
-Создайте виртуальное окружение:
+Создайте и активируйте виртуальное окружение.
+
+**Windows PowerShell:**
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+**Windows Command Prompt:**
+
+```bat
+py -3.12 -m venv .venv
+.venv\Scripts\activate.bat
+```
+
+**macOS и Linux:**
 
 ```bash
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
