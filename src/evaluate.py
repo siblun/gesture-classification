@@ -32,6 +32,17 @@ def calculate_metrics(
     Классы и соответствующие индексы задаются порядком `classes`.
     Возвращает словарь метрик прежней JSON-структуры и матрицу ошибок.
     Функция не читает и не записывает файлы.
+
+    Args:
+        all_labels: истинные индексы классов.
+        all_predictions: предсказанные индексы классов.
+        classes: имена классов в порядке индексов.
+        model_name: имя модели для результата.
+        checkpoint: путь использованного checkpoint.
+        test_samples: число оценённых изображений.
+
+    Returns:
+        Пара из словаря метрик и матрицы ошибок sklearn.
     """
     labels = list(range(len(classes)))
     accuracy = accuracy_score(all_labels, all_predictions)
@@ -94,6 +105,15 @@ def export_results(
 
     Создаёт каталог `results_dir` и файлы `test_metrics.json`,
     `test_classification_report.csv`, `test_confusion_matrix.csv`.
+
+    Args:
+        metrics: итоговый словарь метрик.
+        matrix: матрица ошибок в порядке `classes`.
+        classes: подписи классов.
+        results_dir: каталог файлов результата.
+
+    Raises:
+        OSError: каталог или файлы результата недоступны для записи.
     """
     results_path = Path(results_dir)
     results_path.mkdir(parents=True, exist_ok=True)
@@ -150,6 +170,19 @@ def evaluate(config: dict[str, Any]) -> dict[str, Any]:
 
     Читает `test.csv` и изображения из секции dataset, загружает checkpoint
     из конфигурации. Создаёт три файла результатов в `results/`.
+
+    Args:
+        config: настройки модели, checkpoint, test-данных и DataLoader.
+
+    Returns:
+        Рассчитанные метрики.
+
+    Побочные эффекты:
+        Печатает сводку и создаёт файлы оценки в `results/`.
+
+    Raises:
+        OSError, FileNotFoundError, ValueError: отсутствуют или некорректны
+            manifest, изображения либо checkpoint.
     """
     dataset_config = config["dataset"]
     training_config = config["training"]
@@ -232,7 +265,7 @@ def evaluate(config: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
-    """Разобрать `--config` и запустить оценку модели."""
+    """Прочитать `--config`, загрузить настройки и выполнить оценку."""
     parser = argparse.ArgumentParser(
         description="Evaluate the gesture classification model."
     )

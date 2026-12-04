@@ -1,4 +1,3 @@
-
 """Разбиение manifest HaGRID на train, validation и test."""
 
 import csv
@@ -26,31 +25,68 @@ SPLIT_NAMES = ("train", "validation", "test")
 def split_class_samples(
     samples: list[dict[str, str]],
     rng: random.Random,
+    split_ratios: dict[str, float] | None = None,
 ) -> dict[str, list[dict[str, str]]]:
-    """Перемешать записи одного класса и разделить по заданным долям."""
+    """Перемешать записи одного класса и распределить по трём частям.
+
+    При дробных размерах остаточные записи назначаются частям по наибольшей
+    дробной доле, чтобы сумма размеров совпала с исходным количеством.
+
+    Args:
+        samples: строки одного класса.
+        rng: генератор, общий для воспроизводимого разбиения.
+        split_ratios: доли train/validation/test; по умолчанию константы модуля.
+
+    Returns:
+        Словарь со списками `train`, `validation`, `test`.
+    """
+    ratios = split_ratios or {
+        "train": TRAIN_RATIO,
+        "validation": VAL_RATIO,
+        "test": TEST_RATIO,
+    }
     shuffled = samples.copy()
     rng.shuffle(shuffled)
 
     total = len(shuffled)
-    train_end = int(total * TRAIN_RATIO)
-    val_end = train_end + int(total * VAL_RATIO)
+    exact_counts = {name: total * ratios[name] for name in SPLIT_NAMES}
+    counts = {name: int(exact_counts[name]) for name in SPLIT_NAMES}
+    remainder = total - sum(counts.values())
+    by_fraction = sorted(
+        SPLIT_NAMES,
+        key=lambda name: exact_counts[name] - counts[name],
+        reverse=True,
+    )
+    for name in by_fraction[:remainder]:
+        counts[name] += 1
 
+    boundaries = (counts["train"], counts["train"] + counts["validation"])
     return {
-        "train": shuffled[:train_end],
-        "validation": shuffled[train_end:val_end],
-        "test": shuffled[val_end:],
+        "train": shuffled[:boundaries[0]],
+        "validation": shuffled[boundaries[0]:boundaries[1]],
+        "test": shuffled[boundaries[1]:],
     }
 
 
 def split_dataset(
     samples: list[dict[str, str]],
+    split_ratios: dict[str, float] | None = None,
+    seed: int = SEED,
 ) -> dict[str, list[dict[str, str]]]:
-    """Разделить записи по классам с фиксированным seed.
+    """Разделить manifest отдельно внутри каждого класса.
 
-    Перемешиваются изображения отдельно внутри класса, а не группы
-    пользователей. Возвращает словарь с ключами train/validation/test.
+    Функция распределяет изображения, а не группы пользователей. Seed и доли
+    можно задать при вызове; при пропуске используются значения по умолчанию.
+
+    Args:
+        samples: полный список строк manifest.
+        split_ratios: доли трёх частей, сумма которых должна равняться 1.
+        seed: seed перемешивания.
+
+    Returns:
+        Словарь со списками строк для каждого split.
     """
-    rng = random.Random(SEED)
+    rng = random.Random(seed)
     samples_by_class: dict[str, list[dict[str, str]]] = {}
 
     for sample in samples:
@@ -59,7 +95,7 @@ def split_dataset(
     splits = {name: [] for name in SPLIT_NAMES}
 
     for class_name in sorted(samples_by_class):
-        class_splits = split_class_samples(samples_by_class[class_name], rng)
+        class_splits = split_class_samples(samples_by_class[class_name], rng, split_ratios)
 
         for split_name in SPLIT_NAMES:
             splits[split_name].extend(class_splits[split_name])
@@ -70,11 +106,18 @@ def split_dataset(
 def validate_splits(
     splits: dict[str, list[dict[str, str]]],
 ) -> None:
-    """Проверить уникальность image ID и отсутствие утечки user ID.
+    """Проверить межсплитовые пересечения пользователей и идентификаторов.
+
+    Повторы `user_id` внутри одного split не проверяются; проверяется только
+    их пересечение между разными частями. `image_id` должен быть уникален
+    во всём наборе.
+
+    Args:
+        splits: словарь CSV-строк по именам частей.
 
     Raises:
-        ValueError: если пользователь или изображение встречается более чем
-            в одной выборке.
+        ValueError: обнаружено пересечение `user_id` между частями или повтор
+            `image_id`.
     """
     user_sets = {
         name: {sample["user_id"] for sample in samples}
@@ -102,13 +145,22 @@ def validate_splits(
 
 def save_splits(
     splits: dict[str, list[dict[str, str]]],
+    output_dir: Path = OUTPUT_DIR,
 ) -> None:
-    """Записать CSV-файлы split в `OUTPUT_DIR`."""
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    """Записать по CSV-файлу для каждого split.
+
+    Создаёт каталог вывода при необходимости и перезаписывает существующие
+    файлы с колонками `image_id`, `class`, `user_id`.
+
+    Args:
+        splits: словарь списков строк по именам частей.
+        output_dir: каталог файлов `train.csv`, `validation.csv`, `test.csv`.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
     fieldnames = ["image_id", "class", "user_id"]
 
     for split_name, samples in splits.items():
-        output_path = OUTPUT_DIR / f"{split_name}.csv"
+        output_path = output_dir / f"{split_name}.csv"
 
         with output_path.open(
             "w", encoding="utf-8", newline=""
@@ -121,7 +173,7 @@ def save_splits(
 def print_statistics(
     splits: dict[str, list[dict[str, str]]],
 ) -> None:
-    """Напечатать размеры выборок и распределения классов."""
+    """Напечатать размеры split и число записей каждого класса."""
     print(f"Random seed: {SEED}")
     print(f"Total samples: {sum(map(len, splits.values()))}")
     print()
@@ -136,7 +188,7 @@ def print_statistics(
 
 
 def main() -> None:
-    """Прочитать manifest, разделить, проверить и сохранить CSV выборок."""
+    """Запустить стандартное разбиение manifest, проверки и запись CSV."""
     samples = load_manifest(MANIFEST_PATH)
     splits = split_dataset(samples)
 

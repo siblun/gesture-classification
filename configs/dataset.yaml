@@ -1,0 +1,19 @@
+classes:
+  - call
+  - dislike
+  - fist
+  - four
+  - like
+  - ok
+  - one
+  - palm
+  - peace
+  - stop
+
+samples_per_class: 500
+seed: 42
+
+split:
+  train: 0.70
+  validation: 0.15
+  test: 0.15

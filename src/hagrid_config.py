@@ -10,6 +10,7 @@ MAIN_URL = (
     "datasets/hagrid/hagrid_dataset_new_554800/"
 )
 
+# URL-карта следует официальному download.py; архив `one` хранит JPEG в корне ZIP.
 ARCHIVE_URLS = {
     "call": f"{MAIN_URL}hagrid_dataset/call.zip",
     "dislike": f"{MAIN_URL}hagrid_dataset/dislike.zip",

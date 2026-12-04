@@ -11,11 +11,12 @@ from torchvision import transforms
 
 
 class GestureDataset(Dataset):
-    """Загружать изображения по CSV-манифесту и кодировать классы индексами.
+    """Читать изображения по CSV-манифесту и выдавать тензоры с метками.
 
     CSV должен содержать `image_id` и `class`; изображения ищутся как
     `<images_dir>/<class>/<image_id>.jpg`. Конструктор проверяет манифест,
-    классы и наличие файлов. `augment=True` включает случайные преобразования.
+    классы и наличие файлов. `augment=True` включает случайные аугментации;
+    нормализация соответствует ImageNet.
     """
 
     def __init__(
@@ -34,6 +35,11 @@ class GestureDataset(Dataset):
             classes: упорядоченный список классов и соответствующих индексов.
             input_size: сторона квадратного входного изображения в пикселях.
             augment: применять ли обучающие аугментации.
+
+        Raises:
+            OSError: CSV недоступен.
+            ValueError: CSV пуст или содержит класс вне списка.
+            FileNotFoundError: для строки CSV не найдено изображение.
         """
         self.images_dir = Path(images_dir)
         self.classes = classes
@@ -90,11 +96,22 @@ class GestureDataset(Dataset):
                 raise FileNotFoundError(image_path)
 
     def __len__(self) -> int:
-        """Вернуть количество строк манифеста."""
+        """Вернуть число строк данных в CSV-манифесте."""
         return len(self.samples)
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, int]:
-        """Вернуть нормализованный тензор RGB-изображения и индекс класса."""
+        """Загрузить один JPEG и вернуть тензор и числовую метку.
+
+        Args:
+            index: индекс строки в манифесте.
+
+        Returns:
+            Пара из нормализованного RGB-тензора и индекса класса.
+
+        Raises:
+            IndexError: индекс выходит за границы набора.
+            OSError: изображение не удаётся прочитать.
+        """
         sample = self.samples[index]
         image_path = (
             self.images_dir
@@ -118,6 +135,15 @@ def create_dataloaders(
     Читает CSV, пути и параметры из секций `dataset`, `model`, `training`.
     Аугментация применяется только к train; seed используется генератором
     перемешивания train DataLoader. Возвращает пару загрузчиков.
+
+    Args:
+        config: конфигурация проекта с путями и настройками обучения.
+
+    Returns:
+        Пара `DataLoader` для train и validation.
+
+    Raises:
+        OSError, ValueError, FileNotFoundError: ошибки чтения CSV или данных.
     """
     dataset_config = config["dataset"]
     training_config = config["training"]

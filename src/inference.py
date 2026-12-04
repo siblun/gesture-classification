@@ -1,5 +1,4 @@
-
-"""Предобработка одного изображения и inference обученной модели."""
+"""Подготовка одного изображения и получение предсказания обученной модели."""
 
 import argparse
 from pathlib import Path
@@ -17,6 +16,13 @@ def load_image(image_path: Path, input_size: int) -> torch.Tensor:
     """Загрузить RGB-изображение, нормализовать и добавить batch-ось.
 
     Читает `image_path`; возвращает тензор формы (1, 3, input_size, input_size).
+
+    Args:
+        image_path: путь к изображению.
+        input_size: целевая ширина и высота после Resize.
+
+    Raises:
+        OSError: файл изображения нельзя открыть или декодировать.
     """
     transform = transforms.Compose([
         transforms.Resize((input_size, input_size)),
@@ -40,6 +46,18 @@ def predict(
 
     `config` задаёт checkpoint, размер входа и порядок классов. Возвращает
     имя класса и максимальную softmax-вероятность.
+
+    Args:
+        image_path: путь к входному изображению.
+        config: конфигурация модели, checkpoint и списка классов.
+
+    Returns:
+        Пара из предсказанного имени класса и confidence от 0 до 1.
+
+    Raises:
+        FileNotFoundError: изображение не найдено.
+        OSError: изображение или checkpoint нельзя прочитать.
+        RuntimeError: веса checkpoint не соответствуют модели.
     """
     if not image_path.is_file():
         raise FileNotFoundError(f"Image not found: {image_path}")
@@ -65,7 +83,7 @@ def predict(
 
 
 def main() -> None:
-    """Обработать CLI `--image` и `--config`, вывести предсказание."""
+    """Обработать `--image` и `--config`, вывести класс и confidence."""
     parser = argparse.ArgumentParser(
         description="Classify a hand gesture in an image.",
     )

@@ -10,7 +10,18 @@ SPLITS = ("train", "val", "test")
 
 
 def load_annotation_file(path: Path) -> dict:
-    """Загрузить JSON-аннотацию из `path` и вернуть её содержимое."""
+    """Прочитать JSON-файл аннотаций.
+
+    Args:
+        path: путь к файлу одного класса.
+
+    Returns:
+        Объект аннотаций, индексированный `image_id`.
+
+    Raises:
+        OSError: файл недоступен.
+        json.JSONDecodeError: содержимое не является корректным JSON.
+    """
     with path.open("r", encoding="utf-8") as file:
         return json.load(file)
 
@@ -20,6 +31,10 @@ def analyze_dataset() -> None:
 
     Читает JSON-файлы из `data/raw/annotations/{train,val,test}` и печатает
     таблицу в stdout; файлы проекта не создаёт.
+
+    Raises:
+        KeyError: запись не содержит `labels` или `user_id`.
+        OSError, json.JSONDecodeError: файл аннотаций нельзя прочитать.
     """
     statistics = defaultdict(
         lambda: {
@@ -73,7 +88,7 @@ def analyze_dataset() -> None:
 
 
 def main() -> None:
-    """Запустить анализ исходных аннотаций."""
+    """Запустить анализ исходных JSON-аннотаций HaGRID."""
     analyze_dataset()
 
 

@@ -22,6 +22,16 @@ def analyze_errors(config: dict[str, Any]) -> None:
     `config` должен содержать секции dataset, model, training и checkpoint.
     Читает `test.csv` и изображения из конфигурации; создаёт CSV, PNG и JPEG
     в `results/error_analysis/`. Функция ничего не возвращает.
+
+    Args:
+        config: параметры модели, checkpoint и тестовых данных.
+
+    Побочные эффекты:
+        Выполняет inference, печатает сводку и создаёт таблицы и изображения
+        в `results/error_analysis/`.
+
+    Raises:
+        OSError, FileNotFoundError: checkpoint, test CSV или изображение недоступны.
     """
     dataset_config = config["dataset"]
     training_config = config["training"]
@@ -97,7 +107,7 @@ def analyze_errors(config: dict[str, Any]) -> None:
                 pair_counts[pair_name] += 1
                 confusion_counts[(true_class, predicted_class)] += 1
 
-    # Save all misclassified samples.
+    # Сохранить строки всех ошибочно классифицированных образцов.
     csv_path = output_dir / "misclassified_samples.csv"
     with csv_path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=[
@@ -110,7 +120,7 @@ def analyze_errors(config: dict[str, Any]) -> None:
         writer.writeheader()
         writer.writerows(errors)
 
-    # Save the most frequent confusion pairs.
+    # Сохранить пары истинного и предсказанного классов по частоте.
     pairs_path = output_dir / "confusion_pairs.csv"
     with pairs_path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
@@ -120,7 +130,7 @@ def analyze_errors(config: dict[str, Any]) -> None:
         ):
             writer.writerow([true_class, predicted_class, count])
 
-    # Plot the most frequent confusion pairs.
+    # Построить график для десяти наиболее частых пар ошибок.
     top_pairs = confusion_counts.most_common(10)
     if top_pairs:
         labels = [
@@ -137,7 +147,7 @@ def analyze_errors(config: dict[str, Any]) -> None:
         plt.savefig(output_dir / "top_confusion_pairs.png", dpi=200)
         plt.close()
 
-    # Create contact sheets for the most frequent confusion pairs.
+    # Создать контактные листы для наиболее частых пар ошибок.
     for (true_class, predicted_class), _ in top_pairs:
         pair_name = f"{true_class}_to_{predicted_class}"
         pair_dir = examples_dir / pair_name
@@ -181,7 +191,7 @@ def analyze_errors(config: dict[str, Any]) -> None:
 
 
 def main() -> None:
-    """Разобрать `--config` и запустить анализ ошибок."""
+    """Прочитать `--config` и запустить анализ на тестовой выборке."""
     parser = argparse.ArgumentParser(
         description="Analyze model errors on the test dataset."
     )

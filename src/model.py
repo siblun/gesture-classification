@@ -1,4 +1,3 @@
-
 """Загрузка конфигурации, EfficientNet-B0 и checkpoint модели."""
 
 from pathlib import Path
@@ -15,7 +14,18 @@ CONFIG_PATH = Path("configs/model.yaml")
 
 
 def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
-    """Прочитать YAML-конфигурацию из `path` и вернуть словарь параметров."""
+    """Загрузить YAML-конфигурацию модели.
+
+    Args:
+        path: путь к файлу конфигурации.
+
+    Returns:
+        Содержимое YAML в виде словаря.
+
+    Raises:
+        OSError: файл недоступен.
+        yaml.YAMLError: YAML синтаксически некорректен.
+    """
     with path.open("r", encoding="utf-8") as file:
         return yaml.safe_load(file)
 
@@ -29,6 +39,16 @@ def build_model(
     `config` задаёт архитектуру, число классов и заморозку backbone.
     `pretrained=None` использует значение `model.pretrained`; явное значение
     переопределяет его. При `True` torchvision может загрузить ImageNet-веса.
+
+    Args:
+        config: словарь настроек секции `model`.
+        pretrained: явное переопределение загрузки ImageNet-весов.
+
+    Returns:
+        EfficientNet-B0 с заменённым классификатором.
+
+    Raises:
+        ValueError: указано имя архитектуры, отличное от `efficientnet_b0`.
     """
     model_config = config["model"]
     model_name = model_config["name"]
@@ -56,7 +76,17 @@ def build_model(
 
 
 def build_loss(config: dict[str, Any]) -> nn.Module:
-    """Создать loss из `training.loss`; сейчас поддерживается cross entropy."""
+    """Создать функцию потерь, указанную в `training.loss`.
+
+    Args:
+        config: словарь конфигурации с секцией `training`.
+
+    Returns:
+        `nn.CrossEntropyLoss` для поддерживаемого `cross_entropy`.
+
+    Raises:
+        ValueError: функция потерь не поддерживается.
+    """
     loss_name = config["training"]["loss"]
 
     if loss_name == "cross_entropy":
@@ -72,6 +102,16 @@ def build_optimizer(
     """Создать optimizer для обучаемых параметров модели.
 
     Использует имя, learning rate и weight decay из секции `training`.
+
+    Args:
+        model: модель, параметры которой оптимизируются.
+        config: словарь с именем optimizer и его параметрами.
+
+    Returns:
+        Настроенный экземпляр `torch.optim.Optimizer`.
+
+    Raises:
+        ValueError: указанный optimizer не поддерживается.
     """
     training_config = config["training"]
     optimizer_name = training_config["optimizer"].lower()
@@ -100,6 +140,13 @@ def save_checkpoint(
 
     Создаёт родительские каталоги при необходимости; формат файла — обычный
     state dict PyTorch.
+
+    Args:
+        model: модель для сохранения.
+        path: путь файла checkpoint.
+
+    Raises:
+        OSError: каталог или checkpoint нельзя создать/записать.
     """
     checkpoint_path = Path(path)
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
@@ -116,6 +163,18 @@ def load_checkpoint(
 
     Загружает файл с `weights_only=True` и строго проверяет совпадение ключей
     и форм тензоров. Возвращает переданную модель с восстановленными весами.
+
+    Args:
+        model: уже созданная модель с целевой архитектурой.
+        path: путь checkpoint.
+        device: устройство, на котором читаются тензоры.
+
+    Returns:
+        Переданная модель с загруженными весами.
+
+    Raises:
+        OSError: checkpoint недоступен.
+        RuntimeError: ключи или размеры тензоров не совпадают с моделью.
     """
     checkpoint_path = Path(path)
     state_dict = torch.load(
@@ -136,6 +195,13 @@ def load_trained_model(
 
     Берёт путь из `config["checkpoint"]["path"]`, переносит модель на `device`
     и возвращает её в режиме eval.
+
+    Args:
+        config: конфигурация модели и checkpoint.
+        device: целевое устройство вычислений.
+
+    Returns:
+        Модель в режиме оценки с загруженными весами.
     """
     model = build_model(config, pretrained=False).to(device)
     model = load_checkpoint(

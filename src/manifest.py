@@ -12,6 +12,10 @@ def load_manifest(path: Path) -> list[dict[str, str]]:
 
     Returns:
         Список строк; ключи берутся из заголовка CSV.
+
+    Raises:
+        OSError: путь недоступен или файл не существует.
+        csv.Error: CSV содержит синтаксическую ошибку.
     """
     with path.open("r", encoding="utf-8", newline="") as file:
         return list(csv.DictReader(file))

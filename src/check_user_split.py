@@ -25,7 +25,15 @@ SEED = 42
 
 
 def load_annotations():
-    """Прочитать image ID и user ID выбранных классов из train-аннотаций."""
+    """Прочитать пары `image_id`/`user_id` из train JSON выбранных классов.
+
+    Returns:
+        Словарь списков пар, сгруппированных по имени класса.
+
+    Raises:
+        OSError, json.JSONDecodeError: файл аннотаций недоступен или повреждён.
+        KeyError: запись не содержит `user_id`.
+    """
     data = defaultdict(list)
 
     for class_name in CLASSES:
@@ -46,19 +54,23 @@ def main():
 
     Использует seed 42 и доли 70/15/15; печатает статистику, но не создаёт
     split CSV и не меняет файлы проекта.
+
+    Это диагностическая модель group split по пользователям, а не алгоритм
+    `src.split_dataset`. Порядок пользователей сначала берётся из `set`, поэтому
+    seed не гарантирует идентичный результат между разными процессами Python.
     """
     random.seed(SEED)
 
     data = load_annotations()
 
-    # Собираем всех пользователей, встречающихся
-    # хотя бы в одном из выбранных классов.
+    # Собрать всех пользователей, встречающихся хотя бы в одном выбранном классе.
     all_users = set()
 
     for class_images in data.values():
         for _, user_id in class_images:
             all_users.add(user_id)
 
+    # Преобразование set в список может менять исходный порядок между процессами.
     all_users = list(all_users)
     random.shuffle(all_users)
 

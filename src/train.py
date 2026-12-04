@@ -1,4 +1,3 @@
-
 """Обучение EfficientNet-B0 и сохранение лучших весов по validation loss."""
 
 import argparse
@@ -28,7 +27,14 @@ from src.dataset import GestureDataset, create_dataloaders
 
 
 def set_seed(seed: int) -> None:
-    """Зафиксировать seed Python, NumPy и PyTorch для воспроизводимости."""
+    """Установить seed генераторов Python, NumPy и PyTorch.
+
+    При доступности CUDA настраивает все CUDA-устройства и включает
+    детерминированное поведение cuDNN.
+
+    Args:
+        seed: целое начальное значение генераторов.
+    """
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -42,7 +48,7 @@ def set_seed(seed: int) -> None:
 
 
 def select_device() -> torch.device:
-    """Выбрать CUDA, MPS или CPU в порядке предпочтения."""
+    """Выбрать CUDA, затем MPS, иначе CPU."""
     if torch.cuda.is_available():
         return torch.device("cuda")
     if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
@@ -61,6 +67,19 @@ def run_epoch(
 
     Если передан `optimizer`, выполняется обучение; иначе — оценка без
     обновления весов. `loader` должен возвращать пары изображений и меток.
+
+    Args:
+        model: модель для прямого прохода.
+        loader: набор мини-батчей изображений и меток.
+        criterion: функция потерь.
+        device: устройство вычислений.
+        optimizer: optimizer для обучения; `None` включает режим оценки.
+
+    Returns:
+        Средние `loss`, `accuracy` и `macro_f1` по эпохе.
+
+    Raises:
+        ZeroDivisionError: loader не содержит образцов.
     """
     training = optimizer is not None
     model.train(training)
@@ -103,7 +122,16 @@ def run_epoch(
 
 
 def save_history(history: list[dict[str, float]], path: str | Path) -> None:
-    """Записать накопленные метрики эпох в CSV по `path`."""
+    """Перезаписать CSV-файл накопленными метриками эпох.
+
+    Args:
+        history: строки метрик с одинаковым набором полей.
+        path: путь CSV; родительский каталог создаётся при необходимости.
+
+    Raises:
+        IndexError: список истории пуст.
+        OSError: файл нельзя создать или записать.
+    """
     history_path = Path(path)
     history_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -120,6 +148,15 @@ def train(config: dict[str, Any]) -> list[dict[str, float]]:
     Читает train/validation CSV и изображения по конфигурации. Создаёт
     checkpoint, CSV истории обучения и YAML metadata рядом с checkpoint;
     возвращает список метрик по эпохам.
+
+    Args:
+        config: словарь настроек модели, данных и обучения.
+
+    Returns:
+        Список словарей метрик по эпохам.
+
+    Побочные эффекты:
+        Печатает ход обучения и записывает checkpoint, историю и metadata.
     """
     start_time = time.perf_counter()
     experiment_started_at = datetime.now(timezone.utc).isoformat()
@@ -206,7 +243,7 @@ def train(config: dict[str, Any]) -> list[dict[str, float]]:
 
 
 def main() -> None:
-    """Разобрать CLI `--config` и запустить обучение."""
+    """Прочитать CLI-параметр `--config` и запустить обучение."""
     parser = argparse.ArgumentParser(
         description="Train the gesture classification model."
     )

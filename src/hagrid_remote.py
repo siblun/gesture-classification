@@ -1,4 +1,4 @@
-"""Чтение отдельных записей из удалённых ZIP-архивов HaGRID по HTTP Range."""
+"""Чтение отдельных записей ZIP HaGRID выборочными HTTP Range-запросами."""
 
 from __future__ import annotations
 
@@ -9,20 +9,22 @@ from dataclasses import dataclass
 
 @dataclass
 class ZipEntry:
-    """Метаданные записи ZIP, необходимые для чтения её сжатых байтов."""
+    """Поля центрального каталога, необходимые для чтения одной ZIP-записи."""
 
     filename: str
     compression: int
+    crc32: int
     compressed_size: int
     uncompressed_size: int
     local_header_offset: int
 
 
 class RemoteHagridArchive:
-    """Получать отдельные файлы удалённого ZIP без скачивания всего архива.
+    """Получать отдельные записи удалённого ZIP без загрузки всего архива.
 
-    Архив должен поддерживать HTTP-запросы с Range. Поддерживаются методы
-    хранения без сжатия и DEFLATE; прочие методы вызывают исключение.
+    Сервер должен поддерживать HTTP Range и предоставлять Content-Length.
+    Обрабатываются обычный ZIP и ZIP64 central directory, методы хранения и
+    DEFLATE. Центральный каталог кэшируется на время жизни экземпляра.
     """
 
     ZIP64_EOCD_SIGNATURE = b"PK\x06\x06"
@@ -30,13 +32,29 @@ class RemoteHagridArchive:
     CENTRAL_DIRECTORY_SIGNATURE = b"PK\x01\x02"
 
     def __init__(self, url: str) -> None:
-        """Инициализировать клиент для архива по URL."""
+        """Создать клиент архива.
+
+        Args:
+            url: URL ZIP-архива, поддерживающего HTTP Range.
+        """
         self.url = url
         self._central_directory: bytes | None = None
         self._archive_size: int | None = None
 
     def _request_range(self, start: int, end: int) -> bytes:
-        """Запросить включительный диапазон байтов удалённого ресурса."""
+        """Запросить диапазон байтов с включёнными границами.
+
+        Args:
+            start: смещение первого байта.
+            end: смещение последнего байта.
+
+        Returns:
+            Полученные байты диапазона.
+
+        Raises:
+            RuntimeError: сервер не поддержал Range или вернул неверный диапазон.
+            urllib.error.URLError: сетевой запрос завершился ошибкой.
+        """
 
         request = urllib.request.Request(
             self.url,
@@ -44,96 +62,103 @@ class RemoteHagridArchive:
         )
 
         with urllib.request.urlopen(request, timeout=30) as response:
-            return response.read()
+            status = response.status if hasattr(response, "status") else response.getcode()
+            if status != 206:
+                raise RuntimeError("Server did not honor HTTP Range (expected 206).")
+            content_range = response.headers.get("Content-Range", "")
+            if not content_range.startswith(f"bytes {start}-{end}/"):
+                raise RuntimeError(f"Invalid Content-Range response: {content_range!r}")
+            data = response.read()
+        if len(data) != end - start + 1:
+            raise RuntimeError(
+                f"Range {start}-{end} returned {len(data)} bytes; "
+                f"expected {end - start + 1}."
+            )
+        return data
 
     def _get_archive_size(self) -> int:
-        """Определить размер архива через HTTP-заголовки Range."""
+        """Получить и кэшировать размер архива из HTTP `Content-Length`.
+
+        Raises:
+            RuntimeError: заголовок `Content-Length` отсутствует.
+            ValueError: значение заголовка не является целым числом.
+        """
 
         if self._archive_size is not None:
             return self._archive_size
 
         request = urllib.request.Request(self.url, method="HEAD")
 
-        with urllib.request.urlopen(request) as response:
+        with urllib.request.urlopen(request, timeout=30) as response:
             content_length = response.headers.get("Content-Length")
 
         if content_length is None:
             raise RuntimeError("Server did not provide Content-Length")
 
-        self._archive_size = int(content_length)
+        archive_size = int(content_length)
+        self._archive_size = archive_size
 
-        return self._archive_size
+        return archive_size
 
     def _read_central_directory(self) -> bytes:
-        """Прочитать центральный каталог ZIP из конца удалённого архива."""
+        """Прочитать central directory, используя хвост ZIP/ZIP64.
+
+        Сначала запрашивается последний мегабайт архива, затем отдельными
+        Range-запросами – запись EOCD и сам каталог. Результат кэшируется.
+
+        Raises:
+            RuntimeError: структура EOCD/ZIP64 некорректна или отсутствует.
+        """
 
         if self._central_directory is not None:
             return self._central_directory
 
         archive_size = self._get_archive_size()
 
-        # The ZIP64 End of Central Directory record and its locator
-        # are located immediately before the central directory.
-        #
-        # The exact position is unknown, so inspect the final 1 MB first.
         tail_size = min(1_048_576, archive_size)
 
         tail_start = archive_size - tail_size
         tail = self._request_range(tail_start, archive_size - 1)
 
         locator_pos = tail.rfind(self.ZIP64_LOCATOR_SIGNATURE)
+        if locator_pos >= 0:
+            zip64_eocd_offset = struct.unpack_from("<Q", tail, locator_pos + 8)[0]
+            eocd_data = self._request_range(zip64_eocd_offset, zip64_eocd_offset + 55)
+            if not eocd_data.startswith(self.ZIP64_EOCD_SIGNATURE):
+                raise RuntimeError("Invalid ZIP64 EOCD record")
+            central_directory_size = struct.unpack_from("<Q", eocd_data, 40)[0]
+            central_directory_offset = struct.unpack_from("<Q", eocd_data, 48)[0]
+        else:
+            eocd_pos = tail.rfind(b"PK\x05\x06")
+            if eocd_pos < 0 or len(tail) < eocd_pos + 22:
+                raise RuntimeError("ZIP EOCD record not found")
+            eocd = tail[eocd_pos:eocd_pos + 22]
+            central_directory_size = struct.unpack_from("<I", eocd, 12)[0]
+            central_directory_offset = struct.unpack_from("<I", eocd, 16)[0]
+            if central_directory_size == 0xFFFFFFFF or central_directory_offset == 0xFFFFFFFF:
+                raise RuntimeError("ZIP64 EOCD locator not found")
 
-        if locator_pos == -1:
-            raise RuntimeError("ZIP64 locator not found")
-
-        # ZIP64 locator:
-        #
-        # signature      4 bytes
-        # disk number    4 bytes
-        # EOCD offset    8 bytes
-        # total disks    4 bytes
-        #
-        zip64_eocd_offset = struct.unpack_from(
-            "<Q",
-            tail,
-            locator_pos + 8,
-        )[0]
-
-        eocd_start = zip64_eocd_offset
-        eocd_data = self._request_range(
-            eocd_start,
-            eocd_start + 56 - 1,
-        )
-
-        if not eocd_data.startswith(self.ZIP64_EOCD_SIGNATURE):
-            raise RuntimeError("Invalid ZIP64 EOCD record")
-
-        # ZIP64 EOCD:
-        #
-        # central directory size  = offset 40
-        # central directory offset = offset 48
-        #
-        central_directory_size = struct.unpack_from(
-            "<Q",
-            eocd_data,
-            40,
-        )[0]
-
-        central_directory_offset = struct.unpack_from(
-            "<Q",
-            eocd_data,
-            48,
-        )[0]
-
-        self._central_directory = self._request_range(
+        central_directory = self._request_range(
             central_directory_offset,
             central_directory_offset + central_directory_size - 1,
         )
+        self._central_directory = central_directory
 
-        return self._central_directory
+        return central_directory
 
     def _find_entry(self, filename: str) -> ZipEntry:
-        """Найти запись по имени; при отсутствии выбросить исключение."""
+        """Найти запись центрального каталога по точному имени.
+
+        Args:
+            filename: путь записи внутри архива.
+
+        Returns:
+            Метаданные `ZipEntry`.
+
+        Raises:
+            FileNotFoundError: запись с таким именем отсутствует.
+            RuntimeError: ZIP64 extra-поле содержит неверное смещение.
+        """
 
         data = self._read_central_directory()
 
@@ -157,7 +182,7 @@ class RemoteHagridArchive:
                 compression,
                 _mod_time,
                 _mod_date,
-                _crc32,
+                crc32,
                 compressed_size,
                 uncompressed_size,
                 filename_length,
@@ -187,6 +212,7 @@ class RemoteHagridArchive:
                 return ZipEntry(
                     filename=entry_filename,
                     compression=compression,
+                    crc32=crc32,
                     compressed_size=compressed_size,
                     uncompressed_size=uncompressed_size,
                     local_header_offset=local_header_offset,
@@ -197,11 +223,28 @@ class RemoteHagridArchive:
         raise FileNotFoundError(filename)
 
     def get_file(self, filename: str) -> bytes:
-        """Загрузить и распаковать содержимое записи `filename` в память."""
+        """Загрузить байты одной записи, распаковать и проверить её целостность.
+
+        Запрашиваются локальный заголовок и диапазон сжатых данных; результат
+        целиком возвращается в памяти. Проверяются размер и CRC32.
+
+        Args:
+            filename: точное имя записи внутри ZIP.
+
+        Returns:
+            Распакованные байты файла.
+
+        Raises:
+            FileNotFoundError: указанная запись отсутствует.
+            RuntimeError: повреждён заголовок, размер или CRC записи.
+            NotImplementedError: метод сжатия не поддерживается.
+            urllib.error.URLError: Range-запрос завершился сетевой ошибкой.
+        """
 
         entry = self._find_entry(filename)
 
-        # Read the fixed-size part of the local file header.
+        # Сначала читается фиксированная часть локального заголовка,
+        # чтобы вычислить начало сжатых данных без загрузки соседних записей.
         header_start = entry.local_header_offset
         header_end = header_start + 30 - 1
 
@@ -247,23 +290,42 @@ class RemoteHagridArchive:
             )
 
         if compression == 0:
-            return compressed_data
-
-        if compression == 8:
+            data = compressed_data
+        elif compression == 8:
             import zlib
 
-            return zlib.decompress(
+            data = zlib.decompress(
                 compressed_data,
                 -15,
             )
+        else:
+            raise NotImplementedError(
+                f"Unsupported ZIP compression method: {compression}"
+            )
 
-        raise NotImplementedError(
-            f"Unsupported ZIP compression method: {compression}"
-        )
+        if len(data) != entry.uncompressed_size:
+            raise RuntimeError(
+                f"Expected {entry.uncompressed_size} uncompressed bytes, got {len(data)}"
+            )
+        import zlib
+
+        if zlib.crc32(data) & 0xFFFFFFFF != entry.crc32:
+            raise RuntimeError(f"CRC check failed for {filename}")
+        return data
     
     @staticmethod
     def _parse_zip64_offset(extra: bytes) -> int:
-        """Извлечь смещение локального заголовка из ZIP64 extra-поля."""
+        """Извлечь смещение локального заголовка из ZIP64 extra-поля.
+
+        Args:
+            extra: байты дополнительного поля записи central directory.
+
+        Returns:
+            Абсолютное смещение локального заголовка в ZIP.
+
+        Raises:
+            RuntimeError: ZIP64 extra-поле отсутствует или повреждено.
+        """
 
         position = 0
 
