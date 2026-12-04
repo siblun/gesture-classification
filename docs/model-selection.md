@@ -1,29 +1,15 @@
-# Model Architecture Selection
+# Выбор архитектуры модели
 
-## Selected Architecture
+## Выбранная модель
 
-**EfficientNet-B0** with pretrained ImageNet weights.
+В проекте используется EfficientNet-B0 с предобученными весами ImageNet. Модель выдаёт оценки для десяти классов жестов: `call`, `dislike`, `fist`, `four`, `like`, `ok`, `one`, `palm`, `peace` и `stop`.
 
-## Rationale
+Входное изображение приводится к размеру 224 × 224 пикселя. При обучении используется настройка `pretrained: true`; torchvision загружает стандартные предобученные веса EfficientNet-B0. Размер и параметры обработки входа задаются кодом проекта.
 
-- EfficientNet-B0 is one of the architectures permitted by the project requirements.
-- Pretrained weights provide useful visual features and reduce the need to learn all features from scratch on a dataset of 5,000 images.
-- The model provides a practical balance between model complexity and computational cost.
-- Apple Silicon hardware acceleration can be used during training when supported by the installed PyTorch environment.
+## Конфигурация эксперимента
 
-## Input Configuration
+Итоговая конфигурация указана в `configs/best_config.yaml`: backbone разморожен для fine-tuning, learning rate — 0.0005, batch size — 16, weight decay — 0.0001, оптимизатор — Adam, число эпох — 10. Аугментации включены.
 
-- Input channels: 3 (RGB)
-- Input size: 224 × 224 pixels
-- Number of output classes: 10
-- Pretrained weights: ImageNet
+Сравнение экспериментов приведено в [сводной таблице](experiment-results.md), описание модели и предобработки — в [документе об inference](inference.md).
 
-The input size follows the standard Torchvision preprocessing for EfficientNet-B0. Before training, the preprocessing pipeline should be checked to ensure that hands are not cropped.
-
-## Dataset Classes
-
-`call`, `dislike`, `fist`, `four`, `like`, `ok`, `one`, `palm`, `peace`, `stop`.
-
-## Future Evaluation
-
-The selected architecture will be evaluated on the validation set. Test data will be reserved for final evaluation after model selection.
+Устройство выбирается кодом при запуске: CUDA, если доступна, затем Apple MPS, иначе CPU. Доступных metadata недостаточно, чтобы подтвердить устройство для каждого исторического запуска.
